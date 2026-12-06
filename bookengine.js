@@ -11,7 +11,7 @@
 (function () {
   "use strict";
 
-  const VERSION = "1.0.8";
+  const VERSION = "1.0.9";
 
   // Pinned third-party libraries. Bump deliberately, test, then release.
   const CDN = "https://cdn.jsdelivr.net/npm/";
@@ -477,6 +477,10 @@
   }
 
   function postProcess(body, item) {
+    // Interactive quizzes: turn ```quiz blocks into self-grading widgets first,
+    // so their JSON is never syntax-highlighted as a code block.
+    hydrateQuizzes(body);
+
     // Stable ids + permalinks on headings, so sections can be linked
     const used = new Set();
     $$("h1, h2, h3, h4", body).forEach(h => {
@@ -533,6 +537,116 @@
 
     // Export controls on diagrams (sizable inline SVGs)
     if (meta.diagramExport !== false) addDiagramExports(body);
+  }
+
+  // ── Interactive quizzes ("Check your understanding") ───────
+  // A ```quiz fenced block holds {"questions":[{q, options, answer, explanation}]}.
+  // It becomes a collapsed panel: radio options per question, a Check button that
+  // marks right/wrong and reveals the explanation inline, and a score.
+  function quizInline(t) {
+    t = String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    t = t.replace(/`([^`]+)`/g, "<code>$1</code>");
+    t = t.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    return t;
+  }
+
+  function buildQuiz(data) {
+    const qs = Array.isArray(data.questions) ? data.questions : [];
+    const details = document.createElement("details");
+    details.className = "quiz";
+    const summary = document.createElement("summary");
+    summary.className = "quiz-summary";
+    summary.innerHTML = '<span class="quiz-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span><span class="quiz-summary-label"></span>';
+    details.appendChild(summary);
+
+    const form = document.createElement("form");
+    form.className = "quiz-form";
+    form.addEventListener("submit", e => e.preventDefault());
+
+    qs.forEach((q, qi) => {
+      const fs = document.createElement("fieldset");
+      fs.className = "quiz-q";
+      const lg = document.createElement("legend");
+      lg.className = "quiz-prompt";
+      lg.innerHTML = (qi + 1) + ". " + quizInline(q.q || "");
+      fs.appendChild(lg);
+      (q.options || []).forEach((opt, oi) => {
+        const lab = document.createElement("label");
+        lab.className = "quiz-opt";
+        const inp = document.createElement("input");
+        inp.type = "radio"; inp.name = "kmbq" + qi; inp.value = String(oi);
+        const mark = document.createElement("span"); mark.className = "quiz-mark"; mark.setAttribute("aria-hidden", "true");
+        const span = document.createElement("span"); span.className = "quiz-opt-text"; span.innerHTML = quizInline(opt);
+        lab.appendChild(inp); lab.appendChild(mark); lab.appendChild(span);
+        fs.appendChild(lab);
+      });
+      const fb = document.createElement("div");
+      fb.className = "quiz-feedback"; fb.hidden = true;
+      fs.appendChild(fb);
+      form.appendChild(fs);
+    });
+
+    const actions = document.createElement("div");
+    actions.className = "quiz-actions";
+    const check = document.createElement("button");
+    check.type = "button"; check.className = "quiz-check"; check.textContent = "Check answers";
+    const reset = document.createElement("button");
+    reset.type = "button"; reset.className = "quiz-reset"; reset.textContent = "Try again"; reset.hidden = true;
+    const score = document.createElement("span");
+    score.className = "quiz-score"; score.setAttribute("aria-live", "polite");
+    actions.appendChild(check); actions.appendChild(reset); actions.appendChild(score);
+    form.appendChild(actions);
+    details.appendChild(form);
+
+    check.addEventListener("click", () => {
+      let correct = 0;
+      const fsList = $$(".quiz-q", form);
+      qs.forEach((q, qi) => {
+        const fs = fsList[qi];
+        const opts = $$(".quiz-opt", fs);
+        const sel = fs.querySelector("input:checked");
+        const ai = q.answer;
+        opts.forEach((lab, oi) => {
+          lab.classList.remove("quiz-correct", "quiz-wrong");
+          const inp = lab.querySelector("input"); if (inp) inp.disabled = true;
+          if (oi === ai) lab.classList.add("quiz-correct");
+        });
+        const fb = fs.querySelector(".quiz-feedback");
+        let verdict;
+        if (sel) {
+          const chosen = +sel.value;
+          if (chosen === ai) { correct++; verdict = '<strong class="quiz-v-ok">Correct.</strong> '; }
+          else { opts[chosen].classList.add("quiz-wrong"); verdict = '<strong class="quiz-v-no">Not quite.</strong> '; }
+        } else {
+          verdict = '<strong class="quiz-v-no">No answer.</strong> ';
+        }
+        fb.innerHTML = verdict + quizInline(q.explanation || "");
+        fb.hidden = false;
+      });
+      score.textContent = "You scored " + correct + " / " + qs.length + ".";
+      check.hidden = true; reset.hidden = false;
+    });
+
+    reset.addEventListener("click", () => {
+      form.reset();
+      $$(".quiz-opt", form).forEach(l => {
+        l.classList.remove("quiz-correct", "quiz-wrong");
+        const inp = l.querySelector("input"); if (inp) inp.disabled = false;
+      });
+      $$(".quiz-feedback", form).forEach(f => { f.hidden = true; f.innerHTML = ""; });
+      score.textContent = ""; check.hidden = false; reset.hidden = true;
+    });
+
+    return details;
+  }
+
+  function hydrateQuizzes(body) {
+    $$("pre > code.language-quiz", body).forEach(code => {
+      let data;
+      try { data = JSON.parse(code.textContent); }
+      catch (e) { console.warn("bookengine: bad quiz block", e); return; }
+      code.parentElement.replaceWith(buildQuiz(data));
+    });
   }
 
   // ── Diagram export (copy / PNG / SVG) ──────────────────────

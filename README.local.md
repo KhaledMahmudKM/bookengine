@@ -16,11 +16,11 @@ git push -u origin main
 
 # Pushing with tag (example for tag 1.0.2)
 git add -A
-git commit -m "v1.0.7"
+git commit -m "v1.0.8"
 git push -u origin main
 
-git tag 1.0.7
-git push origin 1.0.7
+git tag 1.0.8
+git push origin 1.0.8
 
 ## Verify it’s live before bumping any book. Wait a couple of minutes, then open:
-https://cdn.jsdelivr.net/gh/khaledmahmudkm/bookengine@1.0.6/bookengine.js
+https://cdn.jsdelivr.net/gh/khaledmahmudkm/bookengine@1.0.8/bookengine.js

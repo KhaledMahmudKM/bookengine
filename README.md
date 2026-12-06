@@ -221,6 +221,8 @@ Upgrading any of these is an engine release like any other.
 
 ## Changelog
 
+**1.0.9**: Interactive **Check your understanding** quizzes. A chapter's ```quiz block now renders as a collapsed panel ("Show quiz questions") with radio options per question; a **Check answers** button marks each option right or wrong, reveals the explanation inline, and shows a score. Backward compatible: chapters without a quiz block, and books that still use the static quiz format with a separate answers chapter, are unchanged.
+
 **1.0.8**: New reader palette **Cobalt (blue)**, a saturated royal blue, alongside the existing Harbor, Lagoon, Sepia, Heather and Clay. Set a book's default with `"palette": "cobalt"` in `book.json`, or pick it from the palette menu in the left pane.
 
 **1.0.7**: The header **logo** now links to the book's own preface, like the title, so a book's own logo never takes the reader away. `homeUrl` gets its own labelled link instead: **All books**, with a stacks icon, on the right of the header (icon only on phones) and again in the footer. `homeLinkText` changes its text.
